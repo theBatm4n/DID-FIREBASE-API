@@ -1,6 +1,6 @@
 import { ethers } from 'ethers';
 import { config } from '../utils/config';
-import { ArtworkRegistration, DIDResolution } from '../types/did.types';
+import { DIDResolution } from '../types/did.types';
 import ArtDIDRegistryABI from './ABI.json';
 
 export class BlockchainService {
@@ -14,33 +14,38 @@ export class BlockchainService {
             throw new Error('Invalid private key configuration');
         }
 
-        this.provider = new ethers.JsonRpcProvider("http://localhost:8545");
+        this.provider = new ethers.JsonRpcProvider(config.besuRpcUrl);
         this.wallet = new ethers.Wallet(config.privateKey, this.provider);
         this.contract = new ethers.Contract(
-            "0x42699A7612A82f1d9C36148af9C77354759b210b", //contract address
+            config.contractAddress, //contract address
             ArtDIDRegistryABI.abi,
             this.wallet
         );
     }
 
-    async registerArtwork(registration: ArtworkRegistration): Promise<{did: string; txHash: string}> {
-        try{
-            const tx = await this.contract.setRecord(registration.cid);
-            const receipt = await tx.wait();
-            const did = await this.generateDID(registration.cid);
-            return { did, txHash: receipt.transactionHash };
-        }
-        catch(error){
-            throw new Error(`Blockchain transaction failed: ${error}`);
-        }
+    async registerArtwork(cid: string): Promise<{did: string; txHash: string}> {
+    try{
+        // Call contract and wait for transaction
+        const tx = await this.contract.setRecord(cid);
+        const receipt = await tx.wait();
+        
+        // Get the returned value
+        const did = await this.contract.generateDID.staticCall(cid);
+        console.log(`Artwork registered with DID: ${did}, Transaction Hash: ${receipt.transactionHash}`);
+        return { did, txHash: receipt.transactionHash };
     }
+    catch(error){
+        throw new Error(`Blockchain transaction failed: ${error}`);
+    }
+}
 
     async resolveDID(did: string): Promise<DIDResolution>{
         try{
+            console.log(`Trying to get record: ${did}`);
             const cid = await this.contract.getRecord(did);
-
+            console.log(`Record found: ${cid}`);
             if(!cid || cid === ""){
-                throw new Error("DID not found on Record");
+                throw new Error("DID not found");
             }
 
             return{
@@ -64,7 +69,14 @@ export class BlockchainService {
     }
 
     async generateDID(cid: string): Promise<string> {
-        const hash = ethers.keccak256(ethers.toUtf8Bytes(cid));
-        return hash.slice(2); // Remove '0x' prefix
+    try {
+        const crypto = require('crypto');
+        const hash = crypto.createHash('sha256').update(cid).digest('hex');
+        const address = hash.slice(0, 40);
+        return `did:art:enq:${address}`;
+    } catch (error) {
+        console.error('Error generating DID:', error);
+        throw new Error(`Failed to generate DID: ${error}`);
     }
+}
 }

@@ -14,9 +14,12 @@
   },
   "main": "lib/index.js",
   "dependencies": {
+    "@ipld/dag-json": "^10.2.5",
     "ethers": "^6.15.0",
     "firebase-admin": "^12.6.0",
-    "firebase-functions": "^6.0.1"
+    "firebase-functions": "^6.0.1",
+    "ipfs-http-client": "^60.0.1",
+    "ipfs-http-client-lite": "^0.3.0"
   },
   "devDependencies": {
     "firebase-functions-test": "^3.1.0",

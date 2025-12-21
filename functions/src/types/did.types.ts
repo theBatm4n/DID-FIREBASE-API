@@ -1,7 +1,7 @@
 export interface ArtworkRegistration{
     cid: string,
     title: string,
-    description: string,
+    metadata: string,
 }
 
 export interface DIDResolution{
